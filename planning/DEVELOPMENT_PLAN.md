@@ -28,7 +28,7 @@
 - **Phase 3 — Commercial projects:** started 2026-12-07, ahead of finishing QBO (2b–2d resume once the Intuit app is set up). Split into slices:
   - **3a Projects** (built, needs Zach's click-through): projects list, project page (Project Info, Stages, Inspections, Daily Logs, Files), 6 stages created automatically, inspections, logs/photos/files on projects, Opportunity → Project convert, "My projects" on the field home, "Late stages" card on the Today board.
   - **3b Change Orders + Finance** (built, staff only): CO list with summary boxes, a quote-style CO builder with PDF and optional email, a signed-copy file per CO, contract/billed/AR numbers, stage budgets and actuals, Costs table, Over/Under Billed, budget-weighted %, Open AR in the project header.
-  - **3c Calendar:** projects, visits and inspections on one week/month calendar.
+  - **3c Calendar** (built, needs Zach's click-through): projects as all-day bars colored by status, service visits and inspections as timed items, week/month, filter by person (visits they lead or help on, projects they're foreman/crew on). Field users open on their own schedule; office on everyone's. Week view turns into a day-by-day list on phones. Built by hand (no FullCalendar), read-only: scheduling still happens on the job and project pages. Projects without a start date don't show; projects without an end date show on their start date only.
 - **Decided while building 3a:**
   - Project numbers are `YY-P-NNN` (26-P-001), resetting each year (confirmed by Zach).
   - Field access to a project = its **foreman + a crew list** picked by the office. Crew see and update it like the foreman. **Any active user** can be picked as foreman, PM or crew, whatever their position or access level (Zach, 2026-12-09).
