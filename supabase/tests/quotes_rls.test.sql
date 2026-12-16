@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(38);
 
 -- Fixtures (as postgres, bypassing RLS). Everything rolls back at the end.
 truncate public.profiles cascade;
@@ -109,8 +109,18 @@ select lives_ok(
 );
 
 select lives_ok(
+  $$update public.quotes set customer_po = 'PO-4471' where seq = 1$$,
+  'office can add a customer PO number to an approved quote'
+);
+
+select lives_ok(
   $$select public.revise_quote((select id from public.quotes where seq = 1))$$,
   'office can revise an approved quote'
+);
+select is(
+  (select customer_po from public.quotes where revises_quote_id = (select id from public.quotes where seq = 1)),
+  'PO-4471',
+  'the revision keeps the customer PO number'
 );
 select is(
   (select quote_status::text from public.service_calls where id = '00000000-0000-0000-0000-00000000e101'),

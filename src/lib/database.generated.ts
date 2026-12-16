@@ -1047,6 +1047,7 @@ export type Database = {
           approved_at: string | null
           created_at: string
           created_by: string | null
+          customer_po: string | null
           id: string
           notes: string | null
           quote_number: string
@@ -1065,6 +1066,7 @@ export type Database = {
           approved_at?: string | null
           created_at?: string
           created_by?: string | null
+          customer_po?: string | null
           id?: string
           notes?: string | null
           quote_number?: string
@@ -1082,6 +1084,7 @@ export type Database = {
           approved_at?: string | null
           created_at?: string
           created_by?: string | null
+          customer_po?: string | null
           id?: string
           notes?: string | null
           quote_number?: string

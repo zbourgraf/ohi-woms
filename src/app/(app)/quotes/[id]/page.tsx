@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Eye, Mail } from "lucide-react";
@@ -16,6 +17,7 @@ import { formatMoney } from "@/lib/rules/money";
 import { canEditQuote, canMoveQuote, canReviseQuote } from "@/lib/rules/quotes";
 import { createClient } from "@/lib/supabase/server";
 import {
+  CustomerPoForm,
   DeleteQuoteButton,
   EmailQuoteForm,
   QuoteEditor,
@@ -74,6 +76,7 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
+          <Image src="/ohi-logo.png" alt={COMPANY.name} width={896} height={135} loading="eager" className="mb-4 h-9 w-auto" />
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Quote {quote.quote_number}</h1>
             <StatusBadge status={QUOTE_STATE[quote.status]} />
@@ -150,6 +153,19 @@ export default async function QuotePage({ params }: PageProps<"/quotes/[id]">) {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardContent>
+          {quote.status === "revised" ? (
+            <p className="text-sm">
+              <span className="font-medium">Customer PO #</span>{" "}
+              {quote.customer_po || <span className="text-muted-foreground">None</span>}
+            </p>
+          ) : (
+            <CustomerPoForm id={quote.id} value={quote.customer_po} />
+          )}
+        </CardContent>
+      </Card>
 
       {editable ? (
         <Card>

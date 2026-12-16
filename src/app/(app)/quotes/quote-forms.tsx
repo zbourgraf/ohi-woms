@@ -14,7 +14,7 @@ import {
 } from "@/components/forms/form-kit";
 import type { ActionState } from "@/lib/forms";
 import { LineItems, type EditorLine } from "@/components/forms/line-items";
-import { deleteQuote, emailQuote, reviseQuote, saveQuote, setQuoteStatus } from "./actions";
+import { deleteQuote, emailQuote, reviseQuote, saveCustomerPo, saveQuote, setQuoteStatus } from "./actions";
 
 const empty: ActionState = {};
 
@@ -58,6 +58,34 @@ export function QuoteEditor({
       <div>
         <SubmitButton pending={pending}>{quoteId ? "Save quote" : "Create quote"}</SubmitButton>
       </div>
+    </form>
+  );
+}
+
+/** The customer's PO number: its own small form, so it can be filled in at any stage. */
+export function CustomerPoForm({ id, value }: { id: string; value: string | null }) {
+  const [state, formAction, pending] = useActionState(saveCustomerPo, empty);
+  useActionResult(state);
+  return (
+    <form action={formAction} className="flex flex-col gap-1.5">
+      <input type="hidden" name="id" value={id} />
+      <label htmlFor="customer_po" className="text-sm font-medium">
+        Customer PO #
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id="customer_po"
+          name="customer_po"
+          defaultValue={value ?? ""}
+          maxLength={100}
+          placeholder="e.g. PO-4471"
+          className="max-w-xs"
+        />
+        <Button type="submit" variant="outline" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      <FormError state={state} />
     </form>
   );
 }

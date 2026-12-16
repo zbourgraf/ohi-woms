@@ -95,6 +95,32 @@ export async function setQuoteStatus(_prev: ActionState, formData: FormData): Pr
   return { ok: true, message: STATUS_MESSAGE[status] };
 }
 
+const poSchema = z.object({
+  id: z.uuid(),
+  customer_po: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null),
+    z.string().max(100, "Keep the PO number under 100 characters.").nullable(),
+  ),
+});
+
+/** Save the customer's PO number. Allowed at any stage: it often arrives with the approval. */
+export async function saveCustomerPo(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole(...STAFF);
+  const parsed = poSchema.safeParse({ id: formData.get("id"), customer_po: formData.get("customer_po") });
+  if (!parsed.success) return { error: firstError(parsed.error) };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quotes")
+    .update({ customer_po: parsed.data.customer_po })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error || !data?.length) return { error: "Couldn't save the PO number. Try again." };
+
+  refresh();
+  return { ok: true, message: parsed.data.customer_po ? "PO number saved." : "PO number removed." };
+}
+
 /** Copy a sent or decided quote into a new draft; the original is marked Revised. */
 export async function reviseQuote(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole(...STAFF);

@@ -20,8 +20,8 @@ function expectValidStructure(file: string) {
     expect(file.slice(offset).startsWith(`${i + 1} 0 obj\n`)).toBe(true);
   });
 
-  // Each stream's /Length matches its data.
-  for (const m of file.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) {
+  // Each stream's /Length matches its data (image streams carry other keys first).
+  for (const m of file.matchAll(/\/Length (\d+) >>\nstream\n/g)) {
     const start = m.index! + m[0].length;
     expect(file.slice(start + Number(m[1]), start + Number(m[1]) + 10)).toBe("\nendstream");
   }
@@ -117,6 +117,20 @@ describe("renderQuotePdf", () => {
     const pages = Number(file.match(/\/Count (\d+)/)![1]);
     expect(pages).toBeGreaterThan(1);
     expect(file).toContain(`(Page ${pages} of ${pages})`);
+  });
+
+  it("puts the logo in once, however many pages", () => {
+    const lines = Array.from({ length: 80 }, (_, i) => ({ description: `Line ${i}`, quantity: 1, rate: 100, amount: 100 }));
+    const file = latin1(renderQuotePdf({ ...quote, lines, subtotal: 8_000 }));
+    expectValidStructure(file);
+    expect(file.match(/\/Subtype \/Image/g)).toHaveLength(1);
+    expect(file).toContain("/Filter /DCTDecode");
+    expect(file).toContain("/Im1 Do");
+  });
+
+  it("prints the customer PO number only when there is one", () => {
+    expect(latin1(renderQuotePdf({ ...quote, customerPo: "PO-4471" }))).toContain("(PO-4471)");
+    expect(latin1(renderQuotePdf(quote))).not.toContain("(Customer PO)");
   });
 
   it("marks drafts", () => {

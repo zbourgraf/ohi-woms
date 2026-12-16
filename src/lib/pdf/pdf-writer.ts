@@ -102,8 +102,12 @@ function pdfString(encoded: string): string {
 
 const num = (n: number) => (Math.round(n * 100) / 100).toString();
 
+/** A JPEG to place in the PDF. `bytes` holds one byte per character, as atob() returns. */
+export type JpegImage = { bytes: string; width: number; height: number };
+
 export class PdfDocument {
   private pages: string[][] = [];
+  private images: JpegImage[] = [];
 
   constructor() {
     this.addPage();
@@ -148,6 +152,16 @@ export class PdfDocument {
     this.ops.push(`${num(gray)} g ${num(x)} ${num(PAGE_HEIGHT - y - height)} ${num(width)} ${num(height)} re f`);
   }
 
+  /**
+   * Draws a JPEG with its top-left corner at (x, y), scaled to the given size. The same
+   * image drawn twice (e.g. on every page) is stored in the file once.
+   */
+  image(img: JpegImage, x: number, y: number, width: number, height: number): void {
+    let index = this.images.indexOf(img);
+    if (index === -1) index = this.images.push(img) - 1;
+    this.ops.push(`q ${num(width)} 0 0 ${num(height)} ${num(x)} ${num(PAGE_HEIGHT - y - height)} cm /Im${index + 1} Do Q`);
+  }
+
   /** The finished file. */
   toBytes(info: { title?: string; author?: string } = {}): Uint8Array {
     // Every character below is a single byte (WinAnsi or ASCII), so string length = byte length.
@@ -159,6 +173,16 @@ export class PdfDocument {
     const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const fontBold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
 
+    // JPEGs go in as-is: PDF readers decode them with DCTDecode.
+    const imageRefs = this.images.map((img, i) => {
+      const id = add(
+        `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceRGB ` +
+          `/BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n${img.bytes}\nendstream`,
+      );
+      return `/Im${i + 1} ${id} 0 R`;
+    });
+    const xObjects = imageRefs.length > 0 ? ` /XObject << ${imageRefs.join(" ")} >>` : "";
+
     const pageIds: number[] = [];
     for (const ops of this.pages) {
       const content = ops.join("\n");
@@ -166,7 +190,7 @@ export class PdfDocument {
       pageIds.push(
         add(
           `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
-            `/Resources << /Font << /F1 ${font} 0 R /F2 ${fontBold} 0 R >> >> /Contents ${contentId} 0 R >>`,
+            `/Resources << /Font << /F1 ${font} 0 R /F2 ${fontBold} 0 R >>${xObjects} >> /Contents ${contentId} 0 R >>`,
         ),
       );
     }

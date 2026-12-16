@@ -1,7 +1,16 @@
 import { COMPANY } from "@/lib/company";
 import { formatDate } from "@/lib/format";
 import { formatMoney, type Cents } from "@/lib/rules/money";
-import { PAGE_HEIGHT, PAGE_WIDTH, PdfDocument, textWidth, wrapText, type FontStyle } from "./pdf-writer";
+import { LOGO_JPEG } from "./logo";
+import {
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  PdfDocument,
+  textWidth,
+  wrapText,
+  type FontStyle,
+  type JpegImage,
+} from "./pdf-writer";
 
 export type QuotePdfData = {
   quoteNumber: string;
@@ -14,6 +23,8 @@ export type QuotePdfData = {
   siteLabel: string | null;
   siteAddress: string;
   jobNumber: string;
+  /** The customer's purchase order number, if they gave one. */
+  customerPo?: string | null;
   scope: string | null;
   notes: string | null;
   lines: { description: string; quantity: number; rate: Cents; amount: Cents }[];
@@ -43,6 +54,10 @@ const DESC_WIDTH = COL_QTY - 50 - MARGIN;
 
 const quantityFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 
+const LOGO: JpegImage = { bytes: atob(LOGO_JPEG.base64), width: LOGO_JPEG.width, height: LOGO_JPEG.height };
+const LOGO_WIDTH = 230;
+const LOGO_HEIGHT = (LOGO_WIDTH * LOGO_JPEG.height) / LOGO_JPEG.width;
+
 /** The quote (or change order) as a PDF file. */
 export function renderQuotePdf(q: QuotePdfData): Uint8Array {
   const w = WORDING[q.kind ?? "quote"];
@@ -71,10 +86,14 @@ export function renderQuotePdf(q: QuotePdfData): Uint8Array {
     y += 12;
   };
 
-  // Header: company on the left, quote details on the right ---------------------------
-  pdf.text(MARGIN, y, COMPANY.name, { size: 20, bold: true });
-  pdf.textRight(RIGHT, y, q.isDraft ? `DRAFT ${w.title}` : w.title, { size: 20, bold: true, gray: q.isDraft ? 0.55 : 0 });
-  y += 28;
+  // Header: logo and company on the left, quote details on the right -----------------
+  pdf.image(LOGO, MARGIN, y, LOGO_WIDTH, LOGO_HEIGHT);
+  pdf.textRight(RIGHT, y + (LOGO_HEIGHT - 20) / 2, q.isDraft ? `DRAFT ${w.title}` : w.title, {
+    size: 20,
+    bold: true,
+    gray: q.isDraft ? 0.55 : 0,
+  });
+  y += LOGO_HEIGHT + 12;
 
   const companyLines = [
     ...COMPANY.addressLines,
@@ -87,6 +106,7 @@ export function renderQuotePdf(q: QuotePdfData): Uint8Array {
     ["Date", formatDate(q.date)],
     [w.date, formatDate(q.validUntil)],
     [w.job, q.jobNumber],
+    ["Customer PO", q.customerPo ?? null],
     ...(q.extraRows ?? []),
   ].filter(([, v]) => v) as [string, string][];
 

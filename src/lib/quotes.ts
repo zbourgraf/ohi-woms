@@ -4,7 +4,7 @@ import type { QuotePdfData } from "@/lib/pdf/quote-pdf";
 import { createClient } from "@/lib/supabase/server";
 
 const QUOTE_SELECT = `
-  id, quote_number, status, scope, notes, valid_until, subtotal_cents, sent_at, approved_at,
+  id, quote_number, status, scope, notes, valid_until, customer_po, subtotal_cents, sent_at, approved_at,
   created_at, revises_quote_id, service_call_id,
   author:profiles(full_name),
   quote_lines(id, position, description, quantity, rate_cents, amount_cents),
@@ -45,6 +45,7 @@ export function quotePdfData(quote: QuoteDetail, { asSent = false } = {}): Quote
     siteLabel: job.site!.name,
     siteAddress: formatAddress(job.site!),
     jobNumber: job.job_number,
+    customerPo: quote.customer_po,
     scope: quote.scope,
     notes: quote.notes,
     lines: quote.quote_lines.map((l) => ({
