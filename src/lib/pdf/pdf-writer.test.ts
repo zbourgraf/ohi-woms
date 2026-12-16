@@ -136,7 +136,9 @@ describe("renderQuotePdf", () => {
     const file = latin1(renderQuotePdf(quote));
     expect(file).toContain("(QUOTE)");
     expect(file).not.toContain("DRAFT");
-    expect(file).toContain("(513-312-9707)");
+    expect(file).toMatch(/\/F2 9 Tf [\d. ]+Td \(Office Phone:\) Tj/);
+    expect(file).toContain("(513-421-2714)");
+    expect(file).toMatch(/\/F2 9 Tf [\d. ]+Td \(Estimating Team:\) Tj/);
     expect(file).toContain("(estimating@ohielectric.com)");
   });
 });

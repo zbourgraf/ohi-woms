@@ -7,7 +7,8 @@
 export const COMPANY = {
   name: "OHI Electric",
   addressLines: [] as string[],
-  phone: "513-312-9707" as string | null,
+  /** Office main line. */
+  phone: "513-421-2714" as string | null,
   /** Estimating's inbox: quotes are where customers reply from. */
   email: "estimating@ohielectric.com" as string | null,
   website: null as string | null,

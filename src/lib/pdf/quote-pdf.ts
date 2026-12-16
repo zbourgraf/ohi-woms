@@ -90,13 +90,16 @@ export function renderQuotePdf(q: QuotePdfData): Uint8Array {
   pdf.textRight(RIGHT, y + (LOGO_HEIGHT - 20) / 2, w.title, { size: 20, bold: true });
   y += LOGO_HEIGHT + 12;
 
-  const companyLines = [
-    ...COMPANY.addressLines,
-    COMPANY.phone,
-    COMPANY.email,
-    COMPANY.website,
-    COMPANY.license && `License ${COMPANY.license}`,
-  ].filter((l): l is string => Boolean(l));
+  // [bold label, value]: an empty label prints the value alone.
+  const companyLines = (
+    [
+      ...COMPANY.addressLines.map((l) => ["", l]),
+      ["Office Phone:", COMPANY.phone],
+      ["Estimating Team:", COMPANY.email],
+      ["", COMPANY.website],
+      ["License", COMPANY.license],
+    ] as [string, string | null][]
+  ).filter((l): l is [string, string] => Boolean(l[1]));
   const quoteLines: [string, string][] = [
     [w.number, q.quoteNumber],
     ["Date", formatDate(q.date)],
@@ -107,8 +110,10 @@ export function renderQuotePdf(q: QuotePdfData): Uint8Array {
   ].filter(([, v]) => v) as [string, string][];
 
   const headerTop = y;
-  for (const line of companyLines) {
-    pdf.text(MARGIN, y, line, { size: 9, gray: 0.3 });
+  for (const [label, value] of companyLines) {
+    const valueX = label ? MARGIN + textWidth(`${label} `, 9, true) : MARGIN;
+    if (label) pdf.text(MARGIN, y, label, { size: 9, bold: true, gray: 0.2 });
+    pdf.text(valueX, y, value, { size: 9, gray: 0.3 });
     y += 12;
   }
   let ry = headerTop;
