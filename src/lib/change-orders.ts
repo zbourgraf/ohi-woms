@@ -32,13 +32,12 @@ export async function getChangeOrder(id: string) {
 
 export type ChangeOrderDetail = NonNullable<Awaited<ReturnType<typeof getChangeOrder>>>;
 
-/** What the PDF needs. `asSent` prints it as final even if still a draft. */
-export function changeOrderPdfData(co: ChangeOrderDetail, { asSent = false } = {}): QuotePdfData {
+/** What the PDF needs. */
+export function changeOrderPdfData(co: ChangeOrderDetail): QuotePdfData {
   const project = co.project!;
   return {
     kind: "change_order",
     quoteNumber: co.co_number,
-    isDraft: co.status === "draft" && !asSent,
     date: co.sent_at ?? new Date().toISOString(),
     validUntil: co.due_date,
     customerName: project.customer!.name,

@@ -14,7 +14,6 @@ import {
 
 export type QuotePdfData = {
   quoteNumber: string;
-  isDraft: boolean;
   /** The quote's date: when it was sent, else when it was made. */
   date: string;
   validUntil: string | null;
@@ -88,16 +87,13 @@ export function renderQuotePdf(q: QuotePdfData): Uint8Array {
 
   // Header: logo and company on the left, quote details on the right -----------------
   pdf.image(LOGO, MARGIN, y, LOGO_WIDTH, LOGO_HEIGHT);
-  pdf.textRight(RIGHT, y + (LOGO_HEIGHT - 20) / 2, q.isDraft ? `DRAFT ${w.title}` : w.title, {
-    size: 20,
-    bold: true,
-    gray: q.isDraft ? 0.55 : 0,
-  });
+  pdf.textRight(RIGHT, y + (LOGO_HEIGHT - 20) / 2, w.title, { size: 20, bold: true });
   y += LOGO_HEIGHT + 12;
 
   const companyLines = [
     ...COMPANY.addressLines,
-    [COMPANY.phone, COMPANY.email].filter(Boolean).join("  ·  "),
+    COMPANY.phone,
+    COMPANY.email,
     COMPANY.website,
     COMPANY.license && `License ${COMPANY.license}`,
   ].filter((l): l is string => Boolean(l));

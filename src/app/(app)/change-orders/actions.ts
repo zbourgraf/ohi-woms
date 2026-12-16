@@ -196,7 +196,7 @@ export async function emailChangeOrder(_prev: ActionState, formData: FormData): 
     return { error: "Only draft or sent change orders can be emailed. Move it back to draft first." };
   }
 
-  const pdf = renderQuotePdf(changeOrderPdfData(co, { asSent: true }));
+  const pdf = renderQuotePdf(changeOrderPdfData(co));
   const body = message ?? "";
   const sent = await sendEmail({
     to: recipients.map((email) => ({ email })),

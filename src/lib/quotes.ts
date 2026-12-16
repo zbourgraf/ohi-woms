@@ -32,12 +32,11 @@ export async function getQuote(id: string) {
 
 export type QuoteDetail = NonNullable<Awaited<ReturnType<typeof getQuote>>>;
 
-/** What the PDF needs from a loaded quote. `asSent` prints it as a final quote even if still a draft. */
-export function quotePdfData(quote: QuoteDetail, { asSent = false } = {}): QuotePdfData {
+/** What the PDF needs from a loaded quote. */
+export function quotePdfData(quote: QuoteDetail): QuotePdfData {
   const job = quote.service_call!;
   return {
     quoteNumber: quote.quote_number,
-    isDraft: quote.status === "draft" && !asSent,
     date: quote.sent_at ?? new Date().toISOString(),
     validUntil: quote.valid_until,
     customerName: job.customer!.name,

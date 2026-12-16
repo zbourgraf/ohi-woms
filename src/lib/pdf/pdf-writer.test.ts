@@ -78,7 +78,6 @@ describe("PdfDocument", () => {
 describe("renderQuotePdf", () => {
   const quote: QuotePdfData = {
     quoteNumber: "26-0042-Q1",
-    isDraft: false,
     date: "2026-12-05T15:00:00Z",
     validUntil: "2027-01-04",
     customerName: "Surgery Center LLC",
@@ -133,7 +132,11 @@ describe("renderQuotePdf", () => {
     expect(latin1(renderQuotePdf(quote))).not.toContain("(Customer PO)");
   });
 
-  it("marks drafts", () => {
-    expect(latin1(renderQuotePdf({ ...quote, isDraft: true }))).toContain("(DRAFT QUOTE)");
+  it("titles every quote plainly QUOTE and lists the office phone and email", () => {
+    const file = latin1(renderQuotePdf(quote));
+    expect(file).toContain("(QUOTE)");
+    expect(file).not.toContain("DRAFT");
+    expect(file).toContain("(513-312-9707)");
+    expect(file).toContain("(estimating@ohielectric.com)");
   });
 });

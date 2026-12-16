@@ -6,9 +6,10 @@
  */
 export const COMPANY = {
   name: "OHI Electric",
-  addressLines: ["Cincinnati, OH"] as string[],
-  phone: null as string | null,
-  email: null as string | null,
+  addressLines: [] as string[],
+  phone: "513-312-9707" as string | null,
+  /** Estimating's inbox: quotes are where customers reply from. */
+  email: "estimating@ohielectric.com" as string | null,
   website: null as string | null,
   license: null as string | null,
   /** Printed at the bottom of every quote. */

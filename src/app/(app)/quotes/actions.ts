@@ -193,7 +193,7 @@ export async function emailQuote(_prev: ActionState, formData: FormData): Promis
     return { error: "Only draft or sent quotes can be emailed. Revise it to send a new version." };
   }
 
-  const pdf = renderQuotePdf(quotePdfData(quote, { asSent: true }));
+  const pdf = renderQuotePdf(quotePdfData(quote));
   const body = message ?? "";
   const sent = await sendEmail({
     to: recipients.map((email) => ({ email })),
