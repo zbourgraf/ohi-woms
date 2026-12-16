@@ -273,6 +273,28 @@ export async function updateVisit(_prev: ActionState, formData: FormData): Promi
   return { ok: true, message: "Visit saved." };
 }
 
+/**
+ * Deletes a service call and everything on it: visits, daily logs, files and quotes all
+ * go with it (the database cascades). Admins only, as the delete policy also enforces.
+ */
+export async function deleteServiceCall(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const id = z.uuid().safeParse(formData.get("service_call_id"));
+  if (!id.success) return { error: "Something went wrong. Reload and try again." };
+
+  const supabase = await createClient();
+  // Note the stored files first: their rows go with the job, the files themselves don't.
+  const { data: files } = await supabase.from("attachments").select("storage_path").eq("service_call_id", id.data);
+
+  const { data, error } = await supabase.from("service_calls").delete().eq("id", id.data).select("id");
+  if (error || !data?.length) return { error: "Couldn't delete the service call. Try again." };
+
+  const paths = (files ?? []).map((f) => f.storage_path);
+  if (paths.length > 0) await supabase.storage.from("job-files").remove(paths);
+
+  redirect("/jobs");
+}
+
 export async function deleteVisit(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole("admin", "office");
   const id = z.uuid().safeParse(formData.get("visit_id"));

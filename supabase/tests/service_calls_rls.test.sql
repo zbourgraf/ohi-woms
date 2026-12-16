@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(39);
 
 -- Fixtures (as postgres, bypassing RLS). Everything rolls back at the end.
 truncate public.profiles cascade;
@@ -219,7 +219,26 @@ select lives_ok(
 delete from public.service_calls where id = '00000000-0000-0000-0000-00000000e002';
 select is((select count(*)::int from public.service_calls), 2, 'office cannot delete service calls');
 
+-- Admin ----------------------------------------------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+
+select results_eq(
+  $$delete from public.service_calls where id = '00000000-0000-0000-0000-00000000e002' returning id$$,
+  $$values ('00000000-0000-0000-0000-00000000e002'::uuid)$$,
+  'admins can delete a service call'
+);
+
 reset role;
+select is(
+  (select count(*)::int from public.visits where service_call_id = '00000000-0000-0000-0000-00000000e002'),
+  0,
+  'deleting a service call removes its visits'
+);
+select is(
+  (select count(*)::int from public.visit_helpers where visit_id = '00000000-0000-0000-0000-00000000f002'),
+  0,
+  'deleting a service call removes its visit helpers'
+);
 
 -- Anonymous ------------------------------------------------------------------------------
 set local role anon;

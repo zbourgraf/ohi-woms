@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 import { JobActivity } from "./job-activity";
 import { JobQuotes } from "./job-quotes";
 import {
+  DeleteServiceCallButton,
   EditJobForm,
   FieldNotesForm,
   FlagControl,
@@ -70,30 +71,34 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       )}
 
       {/* Header */}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{job.job_number}</span>
-          <StatusBadge status={COMPLETION_STATUS[job.completion_status]} />
-          <StatusBadge status={QUOTE_STATUS[job.quote_status]} />
-          {staff && <StatusBadge status={INVOICING_STATUS[job.invoicing_status]} />}
-          {job.flagged && (
-            <span className="inline-flex items-center gap-1 font-medium text-red-600">
-              <Flag className="size-4 fill-red-600" /> {job.flag_reason || "Needs attention"}
-            </span>
-          )}
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">{job.job_number}</span>
+            <StatusBadge status={COMPLETION_STATUS[job.completion_status]} />
+            <StatusBadge status={QUOTE_STATUS[job.quote_status]} />
+            {staff && <StatusBadge status={INVOICING_STATUS[job.invoicing_status]} />}
+            {job.flagged && (
+              <span className="inline-flex items-center gap-1 font-medium text-red-600">
+                <Flag className="size-4 fill-red-600" /> {job.flag_reason || "Needs attention"}
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{job.issue_description}</h1>
+          <p className="text-sm text-muted-foreground">
+            {staff ? (
+              <Link href={`/customers/${job.customer.id}`} className="hover:underline">
+                {job.customer.name}
+              </Link>
+            ) : (
+              job.customer.name
+            )}
+            {job.site.name && ` · ${job.site.name}`}
+            {job.lead && ` · Tech: ${job.lead.full_name}`}
+          </p>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{job.issue_description}</h1>
-        <p className="text-sm text-muted-foreground">
-          {staff ? (
-            <Link href={`/customers/${job.customer.id}`} className="hover:underline">
-              {job.customer.name}
-            </Link>
-          ) : (
-            job.customer.name
-          )}
-          {job.site.name && ` · ${job.site.name}`}
-          {job.lead && ` · Tech: ${job.lead.full_name}`}
-        </p>
+        {/* Admins only: the database refuses anyone else's delete too. */}
+        {user.role === "admin" && <DeleteServiceCallButton id={job.id} jobNumber={job.job_number} />}
       </div>
 
       {/* Who to find and where: the first thing a tech needs on site. */}

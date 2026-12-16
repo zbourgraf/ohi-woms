@@ -26,6 +26,7 @@ import type { PersonOption } from "@/lib/lookups";
 import { cn } from "@/lib/utils";
 import {
   addVisit,
+  deleteServiceCall,
   deleteVisit,
   markQuoteNeeded,
   setCompletionStatus,
@@ -262,6 +263,25 @@ export function VisitForm({
       <VisitFields people={people} defaults={defaults} />
       <FormError state={state} />
       <SubmitButton pending={pending}>{visitId ? "Save visit" : "Schedule visit"}</SubmitButton>
+    </form>
+  );
+}
+
+export function DeleteServiceCallButton({ id, jobNumber }: { id: string; jobNumber: string }) {
+  const [state, formAction, pending] = useActionState(deleteServiceCall, empty);
+  useActionResult(state, undefined, { toastErrors: true });
+  return (
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        const question = `Delete service call ${jobNumber}? Its visits, daily logs, photos, files and quotes will be deleted too. This can't be undone.`;
+        if (!window.confirm(question)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="service_call_id" value={id} />
+      <Button type="submit" variant="destructive" disabled={pending}>
+        <Trash2 /> {pending ? "Deleting…" : "Delete"}
+      </Button>
     </form>
   );
 }
