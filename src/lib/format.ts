@@ -109,6 +109,12 @@ export function isoToOhiLocal(iso: string): { date: string; time: string } {
   return { date: toOhiDateString(at), time };
 }
 
+/** Minutes since Cincinnati midnight for an instant (10:30 AM → 630). */
+export function ohiMinuteOfDay(value: string | Date): number {
+  const [hh, mm] = isoToOhiLocal(new Date(value).toISOString()).time.split(":").map(Number);
+  return hh * 60 + mm;
+}
+
 /** A site's one-line address. */
 export function formatAddress(site: {
   address_line1: string;

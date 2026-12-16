@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { ClipboardCheck, HardHat, Wrench } from "lucide-react";
-import { formatTime } from "@/lib/format";
+import { formatTime, ohiMinuteOfDay, toOhiDateString } from "@/lib/format";
 import { INSPECTION_RESULT, PROJECT_STATUS, type InspectionResult, type ProjectStatus } from "@/lib/labels";
-import { layoutWeekBars, type CalendarView } from "@/lib/rules/calendar";
+import { dayOfWeek, layoutDayEvents, layoutWeekBars, type CalendarView } from "@/lib/rules/calendar";
 import { cn } from "@/lib/utils";
+import { TimeGridScroller } from "./time-grid-scroller";
 
 export type CalendarBar = { id: string; start: string; end: string; label: string; href: string; status: ProjectStatus };
 
@@ -28,6 +29,8 @@ type Props = {
   /** "YYYY-MM" of the month being shown, to grey out spill-over days. */
   month: string;
   today: string;
+  /** Minutes since Cincinnati midnight, for the red "now" line. */
+  nowMinute: number;
   data: CalendarData;
   dayHref: (date: string) => string;
 };
@@ -168,6 +171,177 @@ function WeekRow({ week, compact, props }: { week: string[]; compact: boolean; p
   );
 }
 
+// Hour grid (day and week views) ------------------------------------------------------------
+
+const HOUR_PX = 48;
+const DAY_MIN = 24 * 60;
+/** Shortest an event draws, so a quick visit or an inspection (no end time) stays readable. */
+const MIN_EVENT_MIN = 30;
+/** Where the grid opens unless something is scheduled earlier. */
+const WORKDAY_START_HOUR = 6;
+
+const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+
+/** An item's span within its day, in minutes from midnight. Visits past midnight stop at midnight. */
+function itemSpan(item: CalendarItem) {
+  const startMin = ohiMinuteOfDay(item.startsAt);
+  let endMin = startMin + MIN_EVENT_MIN;
+  if (item.endsAt) endMin = toOhiDateString(item.endsAt) === item.date ? ohiMinuteOfDay(item.endsAt) : DAY_MIN;
+  return { id: item.id, item, startMin, endMin: Math.min(DAY_MIN, Math.max(endMin, startMin + MIN_EVENT_MIN)) };
+}
+
+function TimedEvent({ item, style }: { item: CalendarItem; style: React.CSSProperties }) {
+  return (
+    <Link
+      href={item.href}
+      title={`${timeLabel(item)} ${item.title}${item.detail ? ` · ${item.detail}` : ""}`}
+      className={cn(
+        "absolute z-[1] flex flex-col overflow-hidden rounded-sm border border-l-4 border-background px-1.5 py-0.5 text-[11px] leading-tight shadow-xs hover:z-10 hover:brightness-95",
+        itemStyle(item),
+      )}
+      style={style}
+    >
+      <span className="flex items-center gap-1 font-semibold">
+        <ItemIcon item={item} className="size-3" />
+        <span className="truncate">{item.title}</span>
+      </span>
+      <span className="truncate">
+        {timeLabel(item)}
+        {item.result && item.result !== "scheduled" && ` · ${INSPECTION_RESULT[item.result].label}`}
+      </span>
+      {item.detail && <span className="truncate text-muted-foreground">{item.detail}</span>}
+    </Link>
+  );
+}
+
+function TimeGrid({ days, props }: { days: string[]; props: Props }) {
+  const { data, today, nowMinute, dayHref } = props;
+  const columns = `3.5rem repeat(${days.length}, minmax(0, 1fr))`;
+  const bars = layoutWeekBars(days, data.bars);
+  const lanes = bars.reduce((max, b) => Math.max(max, b.lane + 1), 0);
+  const byDay = days.map((day) => layoutDayEvents(data.items.filter((it) => it.date === day).map(itemSpan)));
+  const earliest = Math.min(WORKDAY_START_HOUR * 60, ...byDay.flat().map((p) => p.item.startMin));
+  const single = days.length === 1;
+
+  return (
+    <TimeGridScroller
+      scrollTo={Math.floor(earliest / 60) * HOUR_PX}
+      className={cn(
+        "max-h-[calc(100dvh-13rem)] min-h-96 overflow-y-auto rounded-lg border",
+        !single && "hidden md:block",
+      )}
+    >
+      {/* Day headings and the all-day row stay put while the hours scroll. */}
+      <div className="sticky top-0 z-20 border-b bg-background">
+        <div className="grid border-b" style={{ gridTemplateColumns: columns }}>
+          <div />
+          {days.map((day) => (
+            <Link
+              key={day}
+              href={dayHref(day)}
+              className="flex items-center gap-1.5 border-l px-2 py-1.5 hover:bg-accent"
+              aria-label={`Day view, ${day}`}
+            >
+              <span className={cn("text-xs text-muted-foreground", day === today && "font-semibold text-blue-700")}>
+                {DAY_NAMES[dayOfWeek(day)]}
+              </span>
+              <span
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-full text-base",
+                  day === today && "bg-blue-700 font-semibold text-white",
+                )}
+              >
+                {Number(day.slice(8))}
+              </span>
+            </Link>
+          ))}
+        </div>
+        <div className="grid min-h-7" style={{ gridTemplateColumns: columns, gridTemplateRows: `repeat(${Math.max(lanes, 1)}, auto)` }}>
+          <div
+            className="pt-1 pr-1.5 text-right text-[10px] text-muted-foreground"
+            style={{ gridColumn: 1, gridRow: "1 / -1" }}
+          >
+            All day
+          </div>
+          {days.map((day, i) => (
+            <div
+              key={day}
+              className={cn("border-l", day === today && "bg-blue-50/60 dark:bg-blue-950/20")}
+              style={{ gridColumn: i + 2, gridRow: "1 / -1" }}
+            />
+          ))}
+          {bars.map((b) => (
+            <Link
+              key={b.item.id}
+              href={b.item.href}
+              title={b.item.label}
+              className={cn(
+                "relative mx-0.5 my-0.5 flex items-center gap-1 truncate px-1.5 text-[11px] leading-5 font-medium hover:brightness-110",
+                PROJECT_STATUS[b.item.status].className,
+                b.continuesBefore ? "ml-0 rounded-l-none" : "rounded-l-md",
+                b.continuesAfter ? "mr-0 rounded-r-none" : "rounded-r-md",
+              )}
+              style={{ gridColumn: `${b.column + 2} / span ${b.length}`, gridRow: b.lane + 1 }}
+            >
+              <HardHat className="size-3 shrink-0" />
+              <span className="truncate">{b.item.label}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* The hours. */}
+      <div className="grid" style={{ gridTemplateColumns: columns, height: 24 * HOUR_PX }}>
+        <div className="relative">
+          {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
+            <span
+              key={h}
+              className="absolute right-1.5 -translate-y-1/2 text-[10px] whitespace-nowrap text-muted-foreground"
+              style={{ top: h * HOUR_PX }}
+            >
+              {hourLabel(h)}
+            </span>
+          ))}
+        </div>
+        {days.map((day, i) => (
+          <div
+            key={day}
+            className={cn("relative border-l", day === today && "bg-blue-50/60 dark:bg-blue-950/20")}
+            style={{
+              // A solid line each hour and a faint one each half hour.
+              backgroundImage: `linear-gradient(to bottom, var(--border) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px)`,
+              backgroundSize: `100% ${HOUR_PX}px, 100% ${HOUR_PX}px`,
+              backgroundPosition: `0 0, 0 ${HOUR_PX / 2}px`,
+            }}
+          >
+            {byDay[i].map(({ item: span, column, columns: cols }) => (
+              <TimedEvent
+                key={span.id}
+                item={span.item}
+                style={{
+                  top: (span.startMin / 60) * HOUR_PX,
+                  height: ((span.endMin - span.startMin) / 60) * HOUR_PX,
+                  left: `calc(${(column / cols) * 100}% + 1px)`,
+                  width: `calc(${100 / cols}% - 4px)`,
+                }}
+              />
+            ))}
+            {day === today && (
+              <div
+                className="pointer-events-none absolute inset-x-0 z-[5] border-t-2 border-red-600"
+                style={{ top: (nowMinute / 60) * HOUR_PX }}
+                aria-label="Now"
+              >
+                <span className="absolute -top-[5px] -left-[5px] size-2 rounded-full bg-red-600" />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </TimeGridScroller>
+  );
+}
+
 /** Phones, week view: one day after another instead of 7 narrow columns. */
 function Agenda({ week, props }: { week: string[]; props: Props }) {
   const { data, today } = props;
@@ -208,22 +382,29 @@ function Agenda({ week, props }: { week: string[]; props: Props }) {
 }
 
 export function CalendarGrid(props: Props) {
-  const compact = props.view === "month";
-  return (
-    <>
-      {!compact && <Agenda week={props.weeks[0]} props={props} />}
-      <div className={cn("overflow-hidden rounded-lg border", !compact && "hidden md:block")}>
-        <div className="grid grid-cols-7 border-b bg-muted/50 text-xs font-medium text-muted-foreground">
-          {DAY_NAMES.map((d) => (
-            <div key={d} className="px-2 py-1.5">
-              {d}
-            </div>
+  if (props.view === "month") {
+    return (
+      <>
+        <div className="overflow-hidden rounded-lg border">
+          <div className="grid grid-cols-7 border-b bg-muted/50 text-xs font-medium text-muted-foreground">
+            {DAY_NAMES.map((d) => (
+              <div key={d} className="px-2 py-1.5">
+                {d}
+              </div>
+            ))}
+          </div>
+          {props.weeks.map((week) => (
+            <WeekRow key={week[0]} week={week} compact props={props} />
           ))}
         </div>
-        {props.weeks.map((week) => (
-          <WeekRow key={week[0]} week={week} compact={compact} props={props} />
-        ))}
-      </div>
+        <Legend />
+      </>
+    );
+  }
+  return (
+    <>
+      {props.view === "week" && <Agenda week={props.weeks[0]} props={props} />}
+      <TimeGrid days={props.weeks[0]} props={props} />
       <Legend />
     </>
   );

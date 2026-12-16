@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddress, formatDate, isoToOhiLocal, ohiLocalToIso, ohiToday, telHref } from "./format";
+import { formatAddress, formatDate, isoToOhiLocal, ohiLocalToIso, ohiMinuteOfDay, ohiToday, telHref } from "./format";
 
 describe("ohiLocalToIso", () => {
   it("converts Cincinnati winter time (UTC-5)", () => {
@@ -18,6 +18,13 @@ describe("ohiLocalToIso", () => {
     ]) {
       expect(isoToOhiLocal(ohiLocalToIso(date, time))).toEqual({ date, time });
     }
+  });
+});
+
+describe("ohiMinuteOfDay", () => {
+  it("counts minutes from Cincinnati midnight in winter and summer", () => {
+    expect(ohiMinuteOfDay("2026-12-14T15:30:00Z")).toBe(10 * 60 + 30); // 10:30 AM EST
+    expect(ohiMinuteOfDay("2026-07-14T04:00:00Z")).toBe(0); // midnight EDT
   });
 });
 

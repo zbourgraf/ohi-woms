@@ -3,7 +3,13 @@
  * strings, so nothing here depends on the server's time zone. Weeks start on Sunday.
  */
 
-export type CalendarView = "week" | "month";
+export type CalendarView = "day" | "week" | "month";
+
+export const CALENDAR_VIEWS: CalendarView[] = ["day", "week", "month"];
+
+export function isCalendarView(value: unknown): value is CalendarView {
+  return typeof value === "string" && (CALENDAR_VIEWS as string[]).includes(value);
+}
 
 const DAY_MS = 86_400_000;
 
@@ -58,8 +64,12 @@ export type CalendarRange = {
   weeks: string[][];
 };
 
-/** The days a week or month view shows. A month shows whole weeks, so it spills into its neighbors. */
+/**
+ * The days a view shows. A day view is one row of one day; a month shows whole weeks, so it
+ * spills into its neighbors.
+ */
 export function calendarRange(view: CalendarView, anchor: string): CalendarRange {
+  if (view === "day") return { start: anchor, end: addDays(anchor, 1), weeks: [[anchor]] };
   const start = view === "week" ? startOfWeek(anchor) : startOfWeek(startOfMonth(anchor));
   const end = view === "week" ? addDays(start, 7) : addDays(startOfWeek(addDays(addMonths(anchor, 1), -1)), 7);
   const weeks: string[][] = [];
@@ -71,7 +81,52 @@ export function calendarRange(view: CalendarView, anchor: string): CalendarRange
 
 /** The anchor date for the previous (-1) or next (+1) page. */
 export function shiftAnchor(view: CalendarView, anchor: string, direction: -1 | 1): string {
+  if (view === "day") return addDays(anchor, direction);
   return view === "week" ? addDays(anchor, 7 * direction) : addMonths(anchor, direction);
+}
+
+// Timed events in the hour grid ----------------------------------------------------------
+
+export type TimedSpan = { id: string; startMin: number; endMin: number };
+
+export type PlacedEvent<T extends TimedSpan> = {
+  item: T;
+  /** Side-by-side column within its group of overlapping events. */
+  column: number;
+  /** How many columns that group needs. */
+  columns: number;
+};
+
+/**
+ * Lays out one day's timed events (minutes from midnight) so overlapping ones sit side by side,
+ * like Outlook: each group of events that overlap one another shares the day's width, and each
+ * event takes the first column that's free when it starts. Back-to-back events don't overlap.
+ */
+export function layoutDayEvents<T extends TimedSpan>(items: T[]): PlacedEvent<T>[] {
+  const sorted = [...items].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin || a.id.localeCompare(b.id));
+  const placed: PlacedEvent<T>[] = [];
+  let group: PlacedEvent<T>[] = [];
+  let colEnds: number[] = [];
+  let groupEnd = -1;
+
+  const closeGroup = () => {
+    for (const p of group) p.columns = colEnds.length;
+    group = [];
+    colEnds = [];
+  };
+
+  for (const item of sorted) {
+    if (item.startMin >= groupEnd) closeGroup();
+    let column = colEnds.findIndex((end) => end <= item.startMin);
+    if (column === -1) column = colEnds.length;
+    colEnds[column] = item.endMin;
+    groupEnd = Math.max(groupEnd, item.endMin);
+    const p = { item, column, columns: 1 };
+    group.push(p);
+    placed.push(p);
+  }
+  closeGroup();
+  return placed;
 }
 
 // Multi-day bars -------------------------------------------------------------------------

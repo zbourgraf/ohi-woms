@@ -3,7 +3,9 @@ import {
   addDays,
   addMonths,
   calendarRange,
+  isCalendarView,
   isDateString,
+  layoutDayEvents,
   layoutWeekBars,
   shiftAnchor,
   startOfWeek,
@@ -58,7 +60,19 @@ describe("calendarRange", () => {
     expect(r.end).toBe("2027-08-01");
   });
 
-  it("pages by week or month", () => {
+  it("shows a single day", () => {
+    const r = calendarRange("day", "2026-12-31");
+    expect(r).toEqual({ start: "2026-12-31", end: "2027-01-01", weeks: [["2026-12-31"]] });
+  });
+
+  it("only accepts known views", () => {
+    expect(isCalendarView("day")).toBe(true);
+    expect(isCalendarView("year")).toBe(false);
+    expect(isCalendarView(undefined)).toBe(false);
+  });
+
+  it("pages by day, week or month", () => {
+    expect(shiftAnchor("day", "2026-12-31", 1)).toBe("2027-01-01");
     expect(shiftAnchor("week", "2026-12-14", 1)).toBe("2026-12-21");
     expect(shiftAnchor("month", "2026-12-14", -1)).toBe("2026-11-01");
   });
@@ -87,5 +101,35 @@ describe("layoutWeekBars", () => {
 
   it("leaves out bars outside the week", () => {
     expect(layoutWeekBars(week, [{ id: "x", start: "2026-12-20", end: "2026-12-25" }])).toEqual([]);
+  });
+});
+
+describe("layoutDayEvents", () => {
+  const ev = (id: string, start: number, end: number) => ({ id, startMin: start * 60, endMin: end * 60 });
+  const byId = <T extends { item: { id: string } }>(placed: T[]) =>
+    Object.fromEntries(placed.map((p) => [p.item.id, p]));
+
+  it("gives a lone event the full width", () => {
+    expect(layoutDayEvents([ev("a", 8, 10)])).toMatchObject([{ column: 0, columns: 1 }]);
+  });
+
+  it("puts overlapping events side by side", () => {
+    const p = byId(layoutDayEvents([ev("b", 9, 11), ev("a", 8, 10)]));
+    expect(p.a).toMatchObject({ column: 0, columns: 2 });
+    expect(p.b).toMatchObject({ column: 1, columns: 2 });
+  });
+
+  it("treats back-to-back events as separate", () => {
+    const p = byId(layoutDayEvents([ev("a", 8, 10), ev("b", 10, 12)]));
+    expect(p.a).toMatchObject({ column: 0, columns: 1 });
+    expect(p.b).toMatchObject({ column: 0, columns: 1 });
+  });
+
+  it("reuses a freed column within a group", () => {
+    // a spans the morning; b then c follow each other beside it.
+    const p = byId(layoutDayEvents([ev("a", 8, 12), ev("b", 8, 9), ev("c", 10, 11)]));
+    expect(p.a).toMatchObject({ column: 0, columns: 2 });
+    expect(p.b).toMatchObject({ column: 1, columns: 2 });
+    expect(p.c).toMatchObject({ column: 1, columns: 2 });
   });
 });

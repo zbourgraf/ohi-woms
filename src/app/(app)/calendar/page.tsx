@@ -4,8 +4,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/page/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { isStaff, requireRole } from "@/lib/auth";
-import { ohiLocalToIso, ohiToday, toOhiDateString } from "@/lib/format";
-import { calendarRange, isDateString, shiftAnchor, type CalendarView } from "@/lib/rules/calendar";
+import { ohiLocalToIso, ohiMinuteOfDay, ohiToday, toOhiDateString } from "@/lib/format";
+import {
+  CALENDAR_VIEWS,
+  calendarRange,
+  isCalendarView,
+  isDateString,
+  shiftAnchor,
+  type CalendarView,
+} from "@/lib/rules/calendar";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { CalendarGrid, type CalendarData } from "./calendar-grid";
@@ -15,6 +22,13 @@ export const metadata: Metadata = { title: "Calendar" };
 
 const monthFmt = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
 const shortFmt = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const dayFmt = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 
 function calendarHref(view: CalendarView, date: string, tech: string, defaultTech: string) {
@@ -25,12 +39,16 @@ function calendarHref(view: CalendarView, date: string, tech: string, defaultTec
   return `/calendar?${params}`;
 }
 
-/** Projects as all-day bars, service visits and inspections as timed items, by week or month. */
+/**
+ * Projects as all-day bars, service visits and inspections as timed items. Day and week show
+ * an hour grid like Outlook; month shows a grid of days.
+ */
 export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   const user = await requireRole("admin", "office", "field");
   const sp = await searchParams;
-  const today = ohiToday();
-  const view: CalendarView = sp.view === "month" ? "month" : "week";
+  const now = new Date();
+  const today = ohiToday(now);
+  const view: CalendarView = isCalendarView(sp.view) ? sp.view : "week";
   const anchor = isDateString(sp.date) ? sp.date : today;
   // Field users start on their own schedule; the office starts on everyone's.
   const defaultTech = isStaff(user.role) ? "all" : user.id;
@@ -129,7 +147,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const title =
     view === "month"
       ? monthFmt.format(utc(anchor))
-      : `${shortFmt.format(utc(range.start))} – ${shortFmt.format(utc(lastDay))}, ${lastDay.slice(0, 4)}`;
+      : view === "day"
+        ? dayFmt.format(utc(anchor))
+        : `${shortFmt.format(utc(range.start))} – ${shortFmt.format(utc(lastDay))}, ${lastDay.slice(0, 4)}`;
   const href = (v: CalendarView, d: string) => calendarHref(v, d, tech, defaultTech);
 
   return (
@@ -162,7 +182,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
           people={peopleRes.data.map((p) => ({ id: p.id, name: p.id === user.id ? `${p.full_name} (me)` : p.full_name }))}
         />
         <div className="flex gap-1 text-sm">
-          {(["week", "month"] as const).map((v) => (
+          {CALENDAR_VIEWS.map((v) => (
             <Link
               key={v}
               href={href(v, anchor)}
@@ -182,8 +202,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         weeks={range.weeks}
         month={anchor.slice(0, 7)}
         today={today}
+        nowMinute={ohiMinuteOfDay(now)}
         data={data}
-        dayHref={(d) => href("week", d)}
+        dayHref={(d) => href("day", d)}
       />
     </>
   );
